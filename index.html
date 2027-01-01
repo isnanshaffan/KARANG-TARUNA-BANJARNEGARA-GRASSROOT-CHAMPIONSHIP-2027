@@ -185,6 +185,19 @@
     tr.qualify td.team-name { background: #f0fdf4; }
     tr:last-child td { border-bottom: none; }
 
+    .ko-section { margin-bottom: 18px; }
+    .ko-title {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: #fff;
+      background: var(--primary);
+      padding: 7px 12px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      display: inline-block;
+    }
+    .ko-title.final { background: #b45309; }
+
     .legend {
       margin-top: 12px;
       font-size: 0.75rem;
@@ -281,7 +294,8 @@
   <!-- Toggle Tampilan & Filter -->
   <div class="view-toggle">
     <button class="view-btn active" id="btnViewKlasemen" onclick="setView('klasemen')">🏆 Klasemen Grup</button>
-    <button class="view-btn" id="btnViewJadwal" onclick="setView('jadwal')">📅 Jadwal & Skor</button>
+    <button class="view-btn" id="btnViewJadwal" onclick="setView('jadwal')">📅 Jadwal Grup</button>
+    <button class="view-btn" id="btnViewKnockout" onclick="setView('knockout')">🔥 Babak Gugur</button>
     <select class="filter-select" id="groupFilter" onchange="render()">
       <option value="ALL">Semua Grup</option>
     </select>
@@ -299,14 +313,12 @@
 </div>
 
 <script>
-  // URL CSV dari tab DATA_WEB Google Sheets
   const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQlg0K2lr8Bz1n7gpPpB2UK86zk6kl0lKzj5DFkdbhQzZ71ZN0LxswKafeH6GVgvOyn0Bwz_MYjT8cB/pub?gid=1336691471&single=true&output=csv";
 
   let allMatches = [];
   let currentCategory = "KU 9";
   let currentView = "klasemen";
 
-  // Parser CSV sederhana yang aman terhadap tanda kutip
   function parseCSV(text) {
     const rows = [];
     let row = [];
@@ -347,11 +359,27 @@
     return (val || "").toUpperCase().replace("-", " ").replace(/\s+/g, " ").trim();
   }
 
+  function isKnockout(grup) {
+    const g = (grup || "").toUpperCase();
+    return g.includes("8 BESAR") || g.includes("QUARTER") || g.includes("QF") ||
+           g.includes("SEMI") || g.includes("SF") || g.includes("JUARA 3") ||
+           g.includes("PEREBUTAN") || g.includes("FINAL");
+  }
+
+  function koOrder(grup) {
+    const g = (grup || "").toUpperCase();
+    if (g.includes("8 BESAR") || g.includes("QUARTER") || g.includes("QF")) return 1;
+    if (g.includes("SEMI") || g.includes("SF")) return 2;
+    if (g.includes("JUARA 3") || g.includes("PEREBUTAN")) return 3;
+    if (g.includes("FINAL")) return 4;
+    return 5;
+  }
+
   async function loadData() {
     const info = document.getElementById("lastUpdated");
     info.textContent = "Memperbarui data...";
     try {
-      const url = CSV_URL + "&t=" + Date.now(); // cegah cache browser
+      const url = CSV_URL + "&t=" + Date.now();
       const res = await fetch(url);
       if (!res.ok) throw new Error("Gagal mengambil CSV (" + res.status + ")");
       const text = await res.text();
@@ -404,17 +432,22 @@
     currentView = view;
     document.getElementById("btnViewKlasemen").classList.toggle("active", view === "klasemen");
     document.getElementById("btnViewJadwal").classList.toggle("active", view === "jadwal");
+    document.getElementById("btnViewKnockout").classList.toggle("active", view === "knockout");
+    document.getElementById("groupFilter").classList.toggle("hidden", view === "knockout");
     render();
   }
 
   function populateGroupFilter() {
     const sel = document.getElementById("groupFilter");
-    const groups = [...new Set(allMatches.filter(m => m.kategori === currentCategory).map(m => m.grup))].sort();
+    const groups = [...new Set(
+      allMatches
+        .filter(m => m.kategori === currentCategory && !isKnockout(m.grup))
+        .map(m => m.grup)
+    )].sort();
     sel.innerHTML = '<option value="ALL">Semua Grup</option>' +
       groups.map(g => `<option value="${g}">${g}</option>`).join("");
   }
 
-  // Hitung head-to-head antar 2 tim di satu grup
   function getH2H(teamA, teamB, groupMatches) {
     let ptsA = 0, ptsB = 0;
     let gfA = 0, gfB = 0;
@@ -468,7 +501,6 @@
       return t;
     });
 
-    // Tie-breaker: Poin -> Selisih Gol (SG) -> Produktivitas Gol (GM) -> Head-to-Head (H2H)
     list.sort((a, b) => {
       if (b.poin !== a.poin) return b.poin - a.poin;
       if (b.sg !== a.sg) return b.sg - a.sg;
@@ -481,10 +513,61 @@
     return list;
   }
 
+  function renderMatchCard(m) {
+    const hasScore = m.skor1 !== null && m.skor2 !== null;
+    let stClass = "st-belum";
+    let stLabel = m.status || "BELUM";
+    if (hasScore || stLabel === "SELESAI") {
+      stClass = "st-selesai";
+      stLabel = hasScore ? "SELESAI" : stLabel;
+    } else if (stLabel.includes("LIVE") || stLabel.includes("MAIN")) {
+      stClass = "st-live";
+    }
+    return `
+      <div class="match-card">
+        <div class="match-meta">
+          <span>${m.grup} • ${m.kode} • ${m.lapangan} • ${m.waktu}</span>
+          <span class="badge-status ${stClass}">${stLabel}</span>
+        </div>
+        <div class="match-body">
+          <div class="team-left">${m.tim1}</div>
+          <div class="score-box ${hasScore ? '' : 'upcoming'}">${hasScore ? `${m.skor1} - ${m.skor2}` : 'VS'}</div>
+          <div class="team-right">${m.tim2}</div>
+        </div>
+      </div>
+    `;
+  }
+
   function render() {
     const content = document.getElementById("content");
+    const catMatches = allMatches.filter(m => m.kategori === currentCategory);
+
+    if (currentView === "knockout") {
+      const koMatches = catMatches.filter(m => isKnockout(m.grup));
+      if (koMatches.length === 0) {
+        content.innerHTML = '<div class="loading">Jadwal babak gugur (8 Besar – Final) belum ditambahkan di tab <strong>DATA_WEB</strong>.</div>';
+        return;
+      }
+      const stages = [...new Set(koMatches.map(m => m.grup))].sort((a, b) => koOrder(a) - koOrder(b));
+      let html = '';
+      stages.forEach(st => {
+        const stMatches = koMatches.filter(m => m.grup === st);
+        const isFinal = st.toUpperCase() === "FINAL";
+        html += `
+          <div class="ko-section">
+            <div class="ko-title ${isFinal ? 'final' : ''}">${isFinal ? '🏆 ' : ''}${st}</div>
+            <div class="match-list">
+              ${stMatches.map(renderMatchCard).join("")}
+            </div>
+          </div>
+        `;
+      });
+      content.innerHTML = html;
+      return;
+    }
+
     const selectedGroup = document.getElementById("groupFilter").value;
-    let filtered = allMatches.filter(m => m.kategori === currentCategory);
+    let filtered = catMatches.filter(m => !isKnockout(m.grup));
     if (selectedGroup !== "ALL") {
       filtered = filtered.filter(m => m.grup === selectedGroup);
     }
@@ -544,33 +627,7 @@
       html += '</div>';
       content.innerHTML = html;
     } else {
-      let html = '<div class="match-list">';
-      filtered.forEach(m => {
-        const hasScore = m.skor1 !== null && m.skor2 !== null;
-        let stClass = "st-belum";
-        let stLabel = m.status || "BELUM";
-        if (hasScore || stLabel === "SELESAI") {
-          stClass = "st-selesai";
-          stLabel = hasScore ? "SELESAI" : stLabel;
-        } else if (stLabel.includes("LIVE") || stLabel.includes("MAIN")) {
-          stClass = "st-live";
-        }
-        html += `
-          <div class="match-card">
-            <div class="match-meta">
-              <span>${m.grup} • ${m.kode} • ${m.lapangan} • ${m.waktu}</span>
-              <span class="badge-status ${stClass}">${stLabel}</span>
-            </div>
-            <div class="match-body">
-              <div class="team-left">${m.tim1}</div>
-              <div class="score-box ${hasScore ? '' : 'upcoming'}">${hasScore ? `${m.skor1} - ${m.skor2}` : 'VS'}</div>
-              <div class="team-right">${m.tim2}</div>
-            </div>
-          </div>
-        `;
-      });
-      html += '</div>';
-      content.innerHTML = html;
+      content.innerHTML = '<div class="match-list">' + filtered.map(renderMatchCard).join("") + '</div>';
     }
   }
 
