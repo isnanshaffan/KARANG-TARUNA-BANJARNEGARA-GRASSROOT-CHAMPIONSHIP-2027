@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Klasemen & Jadwal - KTBGC 2027</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #14532d;
+      --primary-light: #166534;
+      --accent: #f59e0b;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --qualify-bg: #dcfce7;
+      --qualify-text: #166534;
+      --live-bg: #fee2e2;
+      --live-text: #b91c1c;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 40px;
+    }
+
+    header {
+      background: linear-gradient(135deg, var(--primary), #052e16);
+      color: #fff;
+      padding: 18px 16px;
+      text-align: center;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+    }
+    header h1 { font-size: 1.25rem; font-weight: 800; letter-spacing: 0.3px; }
+    header p { font-size: 0.82rem; color: #cbd5e1; margin-top: 4px; }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 14px; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      background: var(--card);
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .status-info { font-size: 0.78rem; color: var(--muted); }
+    .btn-refresh {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-refresh:hover { background: var(--primary-light); }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      flex: 1 1 auto;
+      min-width: 78px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      text-align: center;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .tab-sub { display: block; font-size: 0.68rem; font-weight: 500; opacity: 0.85; }
+
+    .view-toggle {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .view-btn {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .view-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+    .filter-select {
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-left: auto;
+    }
+
+    .grid-klasemen {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .card-header {
+      background: #f8fafc;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+      font-size: 0.92rem;
+      color: var(--primary);
+    }
+    .badge-lolos {
+      font-size: 0.68rem;
+      background: var(--qualify-bg);
+      color: var(--qualify-text);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+    }
+    th, td {
+      padding: 8px 6px;
+      text-align: center;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: #f8fafc;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    td.team-name, th.team-name {
+      text-align: left;
+      padding-left: 10px;
+      font-weight: 600;
+    }
+    tr.qualify td:first-child {
+      border-left: 4px solid #16a34a;
+      background: #f0fdf4;
+      font-weight: 800;
+      color: var(--qualify-text);
+    }
+    tr.qualify td.team-name { background: #f0fdf4; }
+    tr:last-child td { border-bottom: none; }
+
+    .legend {
+      margin-top: 12px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: var(--card);
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .match-list { display: flex; flex-direction: column; gap: 10px; }
+    .match-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .match-meta {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .match-body {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+    .team-left { text-align: right; }
+    .team-right { text-align: left; }
+    .score-box {
+      background: #0f172a;
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 7px;
+      font-size: 0.9rem;
+      min-width: 64px;
+      text-align: center;
+    }
+    .score-box.upcoming { background: #e2e8f0; color: #334155; }
+    .badge-status {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+    }
+    .st-selesai { background: var(--qualify-bg); color: var(--qualify-text); }
+    .st-live { background: var(--live-bg); color: var(--live-text); }
+    .st-belum { background: #e2e8f0; color: #475569; }
+
+    .loading, .error-box {
+      text-align: center;
+      padding: 28px 16px;
+      background: var(--card);
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .error-box { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>KARANG TARUNA BANJARNEGARA GRASSROOT CHAMPIONSHIP 2027</h1>
+  <p>Live Klasemen & Jadwal Pertandingan • Merden, Banjarnegara</p>
+</header>
+
+<div class="container">
+  <div class="toolbar">
+    <div class="status-info" id="lastUpdated">Memuat data dari Google Sheets...</div>
+    <button class="btn-refresh" onclick="loadData()">↻ Refresh Data</button>
+  </div>
+
+  <!-- Tab Kategori Umur -->
+  <div class="tabs" id="catTabs">
+    <button class="tab-btn active" data-cat="KU 9" onclick="setCategory('KU 9')">KU-9<span class="tab-sub">Hari 1</span></button>
+    <button class="tab-btn" data-cat="KU 11" onclick="setCategory('KU 11')">KU-11<span class="tab-sub">Hari 1</span></button>
+    <button class="tab-btn" data-cat="KU 10" onclick="setCategory('KU 10')">KU-10<span class="tab-sub">Hari 2</span></button>
+    <button class="tab-btn" data-cat="KU 12" onclick="setCategory('KU 12')">KU-12<span class="tab-sub">Hari 2</span></button>
+  </div>
+
+  <!-- Toggle Tampilan & Filter -->
+  <div class="view-toggle">
+    <button class="view-btn active" id="btnViewKlasemen" onclick="setView('klasemen')">🏆 Klasemen Grup</button>
+    <button class="view-btn" id="btnViewJadwal" onclick="setView('jadwal')">📅 Jadwal & Skor</button>
+    <select class="filter-select" id="groupFilter" onchange="render()">
+      <option value="ALL">Semua Grup</option>
+    </select>
+  </div>
+
+  <div id="content">
+    <div class="loading">Mengambil data terbaru...</div>
+  </div>
+
+  <div class="legend">
+    <strong>Keterangan:</strong> M = Main, Mn = Menang, S = Seri, K = Kalah, GM = Gol Masuk, GK = Gol Kemasukan, SG = Selisih Gol, P = Poin (3-1-0).<br>
+    <strong>Penentuan Peringkat:</strong> 1. Poin → 2. Selisih Gol (SG) → 3. Produktivitas Gol (GM) → 4. Head-to-Head (H2H).<br>
+    <span style="color:#166534;font-weight:700;">■ Hijau</span> = Lolos Babak 8 Besar (Juara Grup & Runner-up).
+  </div>
+</div>
+
+<script>
+  // URL CSV dari tab DATA_WEB Google Sheets
+  const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQlg0K2lr8Bz1n7gpPpB2UK86zk6kl0lKzj5DFkdbhQzZ71ZN0LxswKafeH6GVgvOyn0Bwz_MYjT8cB/pub?gid=1336691471&single=true&output=csv";
+
+  let allMatches = [];
+  let currentCategory = "KU 9";
+  let currentView = "klasemen";
+
+  // Parser CSV sederhana yang aman terhadap tanda kutip
+  function parseCSV(text) {
+    const rows = [];
+    let row = [];
+    let cur = "";
+    let inQuotes = false;
+
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      const next = text[i + 1];
+      if (ch === '"') {
+        if (inQuotes && next === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === "," && !inQuotes) {
+        row.push(cur.trim());
+        cur = "";
+      } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
+        if (ch === "\r" && next === "\n") i++;
+        row.push(cur.trim());
+        if (row.some(cell => cell !== "")) rows.push(row);
+        row = [];
+        cur = "";
+      } else {
+        cur += ch;
+      }
+    }
+    if (cur.length > 0 || row.length > 0) {
+      row.push(cur.trim());
+      if (row.some(cell => cell !== "")) rows.push(row);
+    }
+    return rows;
+  }
+
+  function normKat(val) {
+    return (val || "").toUpperCase().replace("-", " ").replace(/\s+/g, " ").trim();
+  }
+
+  async function loadData() {
+    const info = document.getElementById("lastUpdated");
+    info.textContent = "Memperbarui data...";
+    try {
+      const url = CSV_URL + "&t=" + Date.now(); // cegah cache browser
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Gagal mengambil CSV (" + res.status + ")");
+      const text = await res.text();
+      const rows = parseCSV(text);
+      if (rows.length < 2) throw new Error("Data CSV kosong.");
+
+      const headers = rows[0].map(h => h.toUpperCase().trim());
+      const idx = (name) => headers.indexOf(name);
+
+      allMatches = rows.slice(1).map(r => {
+        const s1Raw = r[idx("SKOR_1")] ?? "";
+        const s2Raw = r[idx("SKOR_2")] ?? "";
+        const hasScore = s1Raw !== "" && s2Raw !== "" && !isNaN(s1Raw) && !isNaN(s2Raw);
+        return {
+          kategori: normKat(r[idx("KATEGORI")]),
+          hari: (r[idx("HARI")] || "").trim(),
+          grup: (r[idx("GRUP")] || "").trim().toUpperCase(),
+          kode: (r[idx("KODE_MATCH")] || "").trim(),
+          waktu: (r[idx("WAKTU")] || "").trim(),
+          lapangan: (r[idx("LAPANGAN")] || "").trim(),
+          tim1: (r[idx("TIM_1")] || "").trim(),
+          skor1: hasScore ? parseInt(s1Raw, 10) : null,
+          skor2: hasScore ? parseInt(s2Raw, 10) : null,
+          tim2: (r[idx("TIM_2")] || "").trim(),
+          status: (r[idx("STATUS")] || "BELUM").trim().toUpperCase()
+        };
+      }).filter(m => m.tim1 && m.tim2 && m.grup);
+
+      const now = new Date();
+      info.textContent = "Update terakhir: " + now.toLocaleTimeString("id-ID", { hour12: false }) + " WIB (auto-refresh 60 dtk)";
+      populateGroupFilter();
+      render();
+    } catch (err) {
+      document.getElementById("content").innerHTML =
+        '<div class="error-box">Gagal memuat data dari Google Sheets.<br><small>' + err.message + '</small></div>';
+      info.textContent = "Gagal memuat data.";
+    }
+  }
+
+  function setCategory(cat) {
+    currentCategory = normKat(cat);
+    document.querySelectorAll("#catTabs .tab-btn").forEach(btn => {
+      btn.classList.toggle("active", normKat(btn.dataset.cat) === currentCategory);
+    });
+    populateGroupFilter();
+    render();
+  }
+
+  function setView(view) {
+    currentView = view;
+    document.getElementById("btnViewKlasemen").classList.toggle("active", view === "klasemen");
+    document.getElementById("btnViewJadwal").classList.toggle("active", view === "jadwal");
+    render();
+  }
+
+  function populateGroupFilter() {
+    const sel = document.getElementById("groupFilter");
+    const groups = [...new Set(allMatches.filter(m => m.kategori === currentCategory).map(m => m.grup))].sort();
+    sel.innerHTML = '<option value="ALL">Semua Grup</option>' +
+      groups.map(g => `<option value="${g}">${g}</option>`).join("");
+  }
+
+  // Hitung head-to-head antar 2 tim di satu grup
+  function getH2H(teamA, teamB, groupMatches) {
+    let ptsA = 0, ptsB = 0;
+    let gfA = 0, gfB = 0;
+    groupMatches.forEach(m => {
+      if (m.skor1 === null || m.skor2 === null) return;
+      if (m.tim1 === teamA && m.tim2 === teamB) {
+        gfA += m.skor1; gfB += m.skor2;
+        if (m.skor1 > m.skor2) ptsA += 3;
+        else if (m.skor1 < m.skor2) ptsB += 3;
+        else { ptsA += 1; ptsB += 1; }
+      } else if (m.tim1 === teamB && m.tim2 === teamA) {
+        gfB += m.skor1; gfA += m.skor2;
+        if (m.skor1 > m.skor2) ptsB += 3;
+        else if (m.skor1 < m.skor2) ptsA += 3;
+        else { ptsA += 1; ptsB += 1; }
+      }
+    });
+    if (ptsA !== ptsB) return ptsB - ptsA;
+    return (gfB - gfA);
+  }
+
+  function computeStandings(groupMatches) {
+    const stats = {};
+    const ensure = (name) => {
+      if (!stats[name]) {
+        stats[name] = { tim: name, main: 0, m: 0, s: 0, k: 0, gm: 0, gk: 0, sg: 0, poin: 0 };
+      }
+      return stats[name];
+    };
+
+    groupMatches.forEach(m => {
+      const t1 = ensure(m.tim1);
+      const t2 = ensure(m.tim2);
+      if (m.skor1 === null || m.skor2 === null) return;
+
+      t1.main++; t2.main++;
+      t1.gm += m.skor1; t1.gk += m.skor2;
+      t2.gm += m.skor2; t2.gk += m.skor1;
+
+      if (m.skor1 > m.skor2) {
+        t1.m++; t1.poin += 3; t2.k++;
+      } else if (m.skor1 < m.skor2) {
+        t2.m++; t2.poin += 3; t1.k++;
+      } else {
+        t1.s++; t2.s++; t1.poin += 1; t2.poin += 1;
+      }
+    });
+
+    const list = Object.values(stats).map(t => {
+      t.sg = t.gm - t.gk;
+      return t;
+    });
+
+    // Tie-breaker: Poin -> Selisih Gol (SG) -> Produktivitas Gol (GM) -> Head-to-Head (H2H)
+    list.sort((a, b) => {
+      if (b.poin !== a.poin) return b.poin - a.poin;
+      if (b.sg !== a.sg) return b.sg - a.sg;
+      if (b.gm !== a.gm) return b.gm - a.gm;
+      const h2h = getH2H(a.tim, b.tim, groupMatches);
+      if (h2h !== 0) return h2h;
+      return a.tim.localeCompare(b.tim);
+    });
+
+    return list;
+  }
+
+  function render() {
+    const content = document.getElementById("content");
+    const selectedGroup = document.getElementById("groupFilter").value;
+    let filtered = allMatches.filter(m => m.kategori === currentCategory);
+    if (selectedGroup !== "ALL") {
+      filtered = filtered.filter(m => m.grup === selectedGroup);
+    }
+
+    if (filtered.length === 0) {
+      content.innerHTML = '<div class="loading">Belum ada data pertandingan untuk filter ini.</div>';
+      return;
+    }
+
+    if (currentView === "klasemen") {
+      const groups = [...new Set(filtered.map(m => m.grup))].sort();
+      let html = '<div class="grid-klasemen">';
+      groups.forEach(g => {
+        const gMatches = filtered.filter(m => m.grup === g);
+        const standings = computeStandings(gMatches);
+        html += `
+          <div class="card">
+            <div class="card-header">
+              <span>${g}</span>
+              <span class="badge-lolos">2 Teratas Lolos 8 Besar</span>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th class="team-name">TIM</th>
+                  <th>M</th>
+                  <th>Mn</th>
+                  <th>S</th>
+                  <th>K</th>
+                  <th>GM</th>
+                  <th>GK</th>
+                  <th>SG</th>
+                  <th>P</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${standings.map((t, i) => `
+                  <tr class="${i < 2 ? 'qualify' : ''}">
+                    <td>${i + 1}</td>
+                    <td class="team-name">${t.tim}</td>
+                    <td>${t.main}</td>
+                    <td>${t.m}</td>
+                    <td>${t.s}</td>
+                    <td>${t.k}</td>
+                    <td>${t.gm}</td>
+                    <td>${t.gk}</td>
+                    <td>${t.sg > 0 ? '+' + t.sg : t.sg}</td>
+                    <td><strong>${t.poin}</strong></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      });
+      html += '</div>';
+      content.innerHTML = html;
+    } else {
+      let html = '<div class="match-list">';
+      filtered.forEach(m => {
+        const hasScore = m.skor1 !== null && m.skor2 !== null;
+        let stClass = "st-belum";
+        let stLabel = m.status || "BELUM";
+        if (hasScore || stLabel === "SELESAI") {
+          stClass = "st-selesai";
+          stLabel = hasScore ? "SELESAI" : stLabel;
+        } else if (stLabel.includes("LIVE") || stLabel.includes("MAIN")) {
+          stClass = "st-live";
+        }
+        html += `
+          <div class="match-card">
+            <div class="match-meta">
+              <span>${m.grup} • ${m.kode} • ${m.lapangan} • ${m.waktu}</span>
+              <span class="badge-status ${stClass}">${stLabel}</span>
+            </div>
+            <div class="match-body">
+              <div class="team-left">${m.tim1}</div>
+              <div class="score-box ${hasScore ? '' : 'upcoming'}">${hasScore ? `${m.skor1} - ${m.skor2}` : 'VS'}</div>
+              <div class="team-right">${m.tim2}</div>
+            </div>
+          </div>
+        `;
+      });
+      html += '</div>';
+      content.innerHTML = html;
+    }
+  }
+
+  loadData();
+  setInterval(loadData, 60000);
+</script>
+</body>
+</html>
